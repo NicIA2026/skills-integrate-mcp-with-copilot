@@ -28,6 +28,60 @@ header h1 {
   margin-bottom: 10px;
 }
 
+.admin-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+#admin-status {
+  color: white;
+  font-weight: bold;
+}
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.modal.hidden {
+  display: none;
+}
+
+.modal-content {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  padding: 24px;
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+}
+
+.modal-content h3 {
+  margin-bottom: 18px;
+  color: #1a237e;
+}
+
+.modal-close {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  padding: 2px 8px;
+  background: transparent;
+  color: #333;
+  font-size: 28px;
+  line-height: 1;
+}
+
 main {
   display: flex;
   flex-wrap: wrap;

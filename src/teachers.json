@@ -1,0 +1,8 @@
+{
+  "teachers": {
+    "admin": {
+      "salt": "mergington-high-school",
+      "password_hash": "3ff0d01270c3ca409a99d4437d24decb139c5e4be0ed690fbae65fe642b1697a"
+    }
+  }
+}

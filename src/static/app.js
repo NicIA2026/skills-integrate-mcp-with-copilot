@@ -3,6 +3,39 @@ document.addEventListener("DOMContentLoaded", () => {
   const activitySelect = document.getElementById("activity");
   const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
+  const loginModal = document.getElementById("login-modal");
+  const loginButton = document.getElementById("login-button");
+  const logoutButton = document.getElementById("logout-button");
+  const closeLoginButton = document.getElementById("close-login");
+  const loginForm = document.getElementById("login-form");
+  const loginMessage = document.getElementById("login-message");
+  const adminStatus = document.getElementById("admin-status");
+  let adminToken = sessionStorage.getItem("adminToken");
+  let adminUsername = sessionStorage.getItem("adminUsername");
+
+  function showLoginModal() {
+    loginModal.classList.remove("hidden");
+    document.getElementById("username").focus();
+  }
+
+  function hideLoginModal() {
+    loginModal.classList.add("hidden");
+    loginMessage.classList.add("hidden");
+  }
+
+  function updateAdminControls() {
+    const isAdmin = Boolean(adminToken);
+    loginButton.classList.toggle("hidden", isAdmin);
+    logoutButton.classList.toggle("hidden", !isAdmin);
+    adminStatus.classList.toggle("hidden", !isAdmin);
+    adminStatus.textContent = isAdmin ? `Logged in as ${adminUsername}` : "";
+  }
+
+  function authHeaders() {
+    return adminToken
+      ? { Authorization: `Bearer ${adminToken}` }
+      : {};
+  }
 
   // Function to fetch activities from API
   async function fetchActivities() {
@@ -30,7 +63,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 ${details.participants
                   .map(
                     (email) =>
-                      `<li><span class="participant-email">${email}</span><button class="delete-btn" data-activity="${name}" data-email="${email}">❌</button></li>`
+                      `<li><span class="participant-email">${email}</span><button class="delete-btn ${adminToken ? "" : "hidden"}" data-activity="${name}" data-email="${email}" aria-label="Remove ${email}">❌</button></li>`
                   )
                   .join("")}
               </ul>
@@ -80,6 +113,7 @@ document.addEventListener("DOMContentLoaded", () => {
         )}/unregister?email=${encodeURIComponent(email)}`,
         {
           method: "DELETE",
+          headers: authHeaders(),
         }
       );
 
@@ -155,6 +189,110 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  loginButton.addEventListener("click", showLoginModal);
+  closeLoginButton.addEventListener("click", hideLoginModal);
+
+  loginModal.addEventListener("click", (event) => {
+    if (event.target === loginModal) {
+      hideLoginModal();
+    }
+  });
+
+  loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const username = document.getElementById("username").value;
+    const password = document.getElementById("password").value;
+
+    try {
+      const response = await fetch("/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      const result = await response.json();
+
+      if (response.ok) {
+        adminToken = result.token;
+        adminUsername = result.username;
+        sessionStorage.setItem("adminToken", adminToken);
+        sessionStorage.setItem("adminUsername", adminUsername);
+        loginForm.reset();
+        hideLoginModal();
+        updateAdminControls();
+        fetchActivities();
+        showMessage(`${adminUsername} logged in`, "success");
+      } else {
+        loginMessage.textContent = result.detail || "Login failed";
+        loginMessage.className = "error";
+        loginMessage.classList.remove("hidden");
+      }
+    } catch (error) {
+      loginMessage.textContent = "Unable to connect to the login service";
+      loginMessage.className = "error";
+      loginMessage.classList.remove("hidden");
+      console.error("Login failed:", error);
+    }
+  });
+
+  logoutButton.addEventListener("click", async () => {
+    try {
+      await fetch("/auth/logout", {
+        method: "POST",
+        headers: authHeaders(),
+      });
+    } catch (error) {
+      console.error("Logout failed:", error);
+    } finally {
+      adminToken = null;
+      adminUsername = null;
+      sessionStorage.removeItem("adminToken");
+      sessionStorage.removeItem("adminUsername");
+      updateAdminControls();
+      fetchActivities();
+      showMessage("Logged out", "success");
+    }
+  });
+
+  function showMessage(text, type) {
+    messageDiv.textContent = text;
+    messageDiv.className = type;
+    messageDiv.classList.remove("hidden");
+    setTimeout(() => messageDiv.classList.add("hidden"), 5000);
+  }
+
+  async function restoreAdminSession() {
+    if (!adminToken) {
+      updateAdminControls();
+      fetchActivities();
+      return;
+    }
+
+    try {
+      const response = await fetch("/auth/status", {
+        headers: authHeaders(),
+      });
+      if (!response.ok) {
+        adminToken = null;
+        adminUsername = null;
+        sessionStorage.removeItem("adminToken");
+        sessionStorage.removeItem("adminUsername");
+      } else {
+        const status = await response.json();
+        adminUsername = status.username;
+        sessionStorage.setItem("adminUsername", adminUsername);
+      }
+    } catch (error) {
+      console.error("Unable to verify administrator session:", error);
+      adminToken = null;
+      sessionStorage.removeItem("adminToken");
+      sessionStorage.removeItem("adminUsername");
+    }
+
+    updateAdminControls();
+    fetchActivities();
+  }
+
   // Initialize app
-  fetchActivities();
+  restoreAdminSession();
 });
